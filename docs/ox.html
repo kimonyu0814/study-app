@@ -30,7 +30,7 @@ button{font:inherit;cursor:pointer}
 .bar i{display:block;height:100%;background:var(--ok)}
 .card{background:var(--card);border:1.5px solid var(--rule);border-radius:12px;padding:18px;margin:12px 0}
 .qno{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted)}
-.lv{font-weight:700}.lv.하{color:var(--ok)}.lv.중{color:var(--accent)}.lv.상{color:var(--bad)}
+.lv{font-weight:700}.lv.하{color:var(--ok)}.lv.중{color:var(--accent)}.lv.중상{color:#B7791F}.lv.상{color:var(--bad)}
 .q{font-size:1.15rem;font-weight:600;margin:12px 0 18px;line-height:1.6}
 .ox{display:flex;gap:14px;justify-content:center}
 .ox button{width:min(140px,40vw);aspect-ratio:1/1;font-size:3rem;font-weight:800;border-radius:16px;border:3px solid var(--rule);background:var(--card);color:var(--ink)}
@@ -60,7 +60,15 @@ button{font:inherit;cursor:pointer}
 </head>
 <body>
 <main id="app"></main>
-<script src="ox-data.js?v=1"></script>
+<script>
+/* 어떤 OX 세트인지: ?set=eng 이면 영어 지문 OX, 아니면 통합사회2 */
+const SETK = new URLSearchParams(location.search).get("set") === "eng" ? "eng" : "tsa";
+const SET = SETK === "eng"
+  ? { title: "영어 지문 OX", sub: "10월 모의고사 · 올림포스 Unit 15~17 · 난이도 중상~상", label: u => u.name, sub2: u => "", file: "ox-eng-data.js?v=1" }
+  : { title: "통합사회2 개념 OX", sub: "기말 범위 Ⅲ·Ⅳ·Ⅴ단원 · 단원별 30문항 · 난이도 [하][중][상]", label: u => "통사2 – " + u.k + "단원", sub2: u => u.name.replace(/^[ⅢⅣⅤ]\. /, ""), file: "ox-data.js?v=1" };
+document.title = SET.title;
+document.write('<script src="' + SET.file + '"><\/script>');
+</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -113,12 +121,12 @@ const stat = u => { const r = U(u.k).r; let ok = 0, no = 0; u.qs.forEach(q => { 
 function renderHome(){
   const app = $("app"); app.innerHTML = "";
   if (FROM_LIB){ const b = el("a", "back", "‹ 학습자료"); b.href = "library.html?t=" + Date.now(); app.appendChild(b); }
-  app.appendChild(el("h1", null, "통합사회2 개념 OX"));
-  app.appendChild(el("p", "sub", "기말 범위 Ⅲ·Ⅳ·Ⅴ단원 · 단원별 30문항 · 난이도 [하][중][상]"));
+  app.appendChild(el("h1", null, SET.title));
+  app.appendChild(el("p", "sub", SET.sub));
   const box = el("div", "units");
   OX.forEach(u => {
     const s = stat(u), b = el("button", "unit"); b.type = "button";
-    const mid = el("div"); mid.style.flex = "1"; mid.append(el("b", null, "통사2 – " + u.k + "단원"), el("small", null, u.name.replace(/^[ⅢⅣⅤ]\. /, "")));
+    const mid = el("div"); mid.style.flex = "1"; mid.append(el("b", null, SET.label(u)), el("small", null, SET.sub2(u) || `${u.qs.length}문항`));
     const bar = el("div", "bar"), i = el("i"); i.style.width = (s.done ? Math.round(s.done / u.qs.length * 100) : 0) + "%"; bar.appendChild(i); mid.appendChild(bar);
     const r = el("span", "st");
     if (s.done){ r.append(el("b", null, `${s.ok} / ${u.qs.length}`), document.createElement("br"), `틀림 ${s.no}`); } else r.textContent = "시작 전";
@@ -145,8 +153,8 @@ function render(){
   if (!cur) return renderHome();
   const app = $("app"); app.innerHTML = "";
   const bk = el("button", "back", "‹ 단원 목록"); bk.type = "button"; bk.onclick = () => { cur = null; render(); window.scrollTo(0, 0); }; app.appendChild(bk);
-  app.appendChild(el("h1", null, "통사2 – " + cur.k + "단원"));
-  app.appendChild(el("p", "sub", cur.name));
+  app.appendChild(el("h1", null, SET.label(cur)));
+  app.appendChild(el("p", "sub", SETK === "eng" ? `${cur.qs.length}문항 · 난이도 중상~상` : cur.name));
   const s = stat(cur);
   const f = el("div", "filter");
   [["all", "전체"], ["left", "안 푼 것"], ["wrong", `틀린 것 (${s.no})`], ["상", "[상] 문항만"]].forEach(([k, n]) => {
@@ -163,7 +171,7 @@ function render(){
   if (pos >= order.length) return results(app);
   const q = cur.qs.find(x => x.n === order[pos]);
   const c = el("div", "card");
-  const qn = el("div", "qno"); const lv = el("span", "lv " + q.lv, `[${q.lv}]`); qn.append(el("span", null, `${String(q.n).padStart(2, "0")}번 · ${pos + 1} / ${order.length}`), lv);
+  const qn = el("div", "qno"); const lv = el("span", "lv " + q.lv, `[${q.lv}]`); qn.append(el("span", null, `${String(q.n).padStart(2, "0")}번 · ${pos + 1} / ${order.length}` + (q.p ? ` · ${q.p}` : "")), lv);
   c.append(qn, el("div", "q", q.q));
   const ox = el("div", "ox");
   ["O", "X"].forEach(v => {
@@ -198,7 +206,7 @@ function results(app){
   if (wrong.length){
     app.appendChild(el("h2", null, "틀린 문항 정리"));
     const ul = el("ul", "wl");
-    wrong.forEach(q => { const li = el("li"); li.append(el("span", "a", q.a), document.createTextNode(`${String(q.n).padStart(2, "0")}. ${q.q}`), el("span", "e", q.e)); ul.appendChild(li); });
+    wrong.forEach(q => { const li = el("li"); li.append(el("span", "a", q.a), document.createTextNode(`${String(q.n).padStart(2, "0")}. ${q.p ? "[" + q.p + "] " : ""}${q.q}`), el("span", "e", q.e)); ul.appendChild(li); });
     app.appendChild(ul);
   }
 }
