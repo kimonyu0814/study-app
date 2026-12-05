@@ -75,6 +75,14 @@ textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .vt td{padding:6px 4px;border-bottom:1px solid var(--rule)}
 .vt td.k{color:var(--ok);width:1.5em}
 .muted{color:var(--muted);font-size:.88rem}
+.psgimg{width:100%;display:block;border:1.5px solid var(--rule);border-radius:10px;background:#fff;cursor:zoom-in}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:12px}
+.zoom img{width:min(1100px,100%);background:#fff}
+/* 넓은 화면: 정리·흐름·핵심 문장을 할 때 옆에 지문 */
+main.wide{max-width:1280px}
+.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.split .side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+@media (max-width:860px){.split{display:block}.split .side{display:none}}
 </style>
 </head>
 <body>
@@ -173,22 +181,38 @@ function firstOpen(p){ const s = S(p.id); const i = p.q.findIndex((_, k) => !s.o
 
 /* ========== 지문 화면 ========== */
 function render(){
-  if (!cur) return renderList();
+  if (!cur){ $("app").classList.remove("wide"); return renderList(); }
   const app = $("app"); app.innerHTML = "";
   const bk = el("button", "back", "‹ 지문 목록"); bk.type = "button"; bk.onclick = () => { cur = null; render(); window.scrollTo(0, 0); };
   app.appendChild(bk);
   app.appendChild(el("h1", null, cur.title));
   app.appendChild(el("p", "sub", `${cur.set} ${cur.no} · ${cur.type}`));
   const tabs = el("div", "tabs"); tabs.setAttribute("role", "tablist");
-  [["note", "① 직접 정리"], ["flow", "② 흐름 맞추기"], ["key", "③ 핵심 문장"], ["voca", "④ 단어"], ["sum", "내 정리 노트"]].forEach(([k, n]) => {
+  [["psg", "📖 지문"], ["note", "① 직접 정리"], ["flow", "② 흐름 맞추기"], ["key", "③ 핵심 문장"], ["voca", "④ 단어"], ["sum", "내 정리 노트"]].forEach(([k, n]) => {
     const b = el("button", null, n); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", tab === k);
     b.onclick = () => { tab = k; render(); }; tabs.appendChild(b);
   });
   app.appendChild(tabs);
+  /* 정리 · 흐름 · 핵심 문장 탭은 넓은 화면에서 옆에 지문을 함께 */
+  let host = app;
+  $("app").classList.toggle("wide", ["note", "flow", "key"].includes(tab));
+  if (["note", "flow", "key"].includes(tab)){
+    const sp = el("div", "split"), side = el("div", "side"), right = el("div");
+    const im = el("img", "psgimg"); im.src = imgOf(cur); im.alt = cur.title + " 영어 지문"; im.onclick = () => zoomImg(imgOf(cur));
+    side.appendChild(im); sp.append(side, right); app.appendChild(sp); host = right;
+  }
   const sm = el("p", "muted"); sm.id = "syncMsg"; sm.style.cssText = "font-size:.78rem;margin:-8px 0 10px"; app.appendChild(sm);
-  ({ note: renderNote, flow: renderFlow, key: renderKey, voca: renderVoca, sum: renderSum })[tab](app);
+  ({ psg: renderPsg, note: renderNote, flow: renderFlow, key: renderKey, voca: renderVoca, sum: renderSum })[tab](host);
 }
 
+/* 📖 영어 지문 원문 (보내 준 PDF에서 잘라 넣음) */
+const imgOf = p => "eng-img/" + p.id + ".jpg";
+function zoomImg(src){ const z = el("div", "zoom"); const im = el("img"); im.src = src; im.alt = "영어 지문 크게 보기"; z.appendChild(im); z.onclick = () => z.remove(); document.body.appendChild(z); }
+function renderPsg(app){
+  app.appendChild(el("p", "muted", "보내 준 PDF의 지문입니다. 누르면 크게 볼 수 있어요."));
+  const im = el("img", "psgimg"); im.src = imgOf(cur); im.alt = cur.title + " 영어 지문"; im.onclick = () => zoomImg(imgOf(cur));
+  app.appendChild(im);
+}
 /* ① 직접 정리: 유도 질문 하나씩 */
 function renderNote(app){
   const s = S(cur.id), q = cur.q[qi];

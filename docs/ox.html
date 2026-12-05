@@ -53,6 +53,20 @@ button{font:inherit;cursor:pointer}
 .wl .a{font-weight:800;margin-right:6px}
 .wl .e{display:block;font-size:.88rem;color:var(--muted);margin-top:4px}
 .muted{color:var(--muted);font-size:.85rem}
+/* 영어 지문 옆에 띄우기: 넓은 화면은 왼쪽 지문 · 오른쪽 문제, 좁은 화면은 위에 접었다 펴기 */
+main.wide{max-width:1280px}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.psg{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;background:#fff;border:1.5px solid var(--rule);border-radius:12px;padding:6px}
+.psg img{width:100%;display:block;cursor:zoom-in}
+.psg .cap{font-size:.8rem;color:var(--muted);padding:4px 6px 6px;display:flex;justify-content:space-between;gap:8px}
+.psg .cap button{border:none;background:none;color:var(--accent);font:inherit;font-size:.8rem;cursor:pointer;padding:0}
+details.psgm{display:none;margin:8px 0}
+details.psgm .box{max-height:55vh;overflow:auto;margin-top:8px;border-radius:8px;border:1px solid var(--rule);background:#fff}
+details.psgm summary{cursor:pointer;font-weight:700;padding:10px 12px;background:var(--card);border:1.5px solid var(--rule);border-radius:10px}
+details.psgm img{width:100%;display:block;border-radius:8px;border:1px solid var(--rule);background:#fff}
+@media (max-width:860px){.split{display:block}.psg{display:none}details.psgm{display:block}}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:12px}
+.zoom img{width:min(1100px,100%);background:#fff}
 .filter{display:flex;gap:6px;margin:8px 0 14px;flex-wrap:wrap}
 .filter button{padding:6px 12px;border-radius:999px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink);font-size:.88rem}
 .filter button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
@@ -64,7 +78,7 @@ button{font:inherit;cursor:pointer}
 /* 어떤 OX 세트인지: ?set=eng 이면 영어 지문 OX, 아니면 통합사회2 */
 const SETK = new URLSearchParams(location.search).get("set") === "eng" ? "eng" : "tsa";
 const SET = SETK === "eng"
-  ? { title: "영어 지문 OX", sub: "10월 모의고사 · 올림포스 Unit 15~17 · 난이도 중상~상", label: u => u.name, sub2: u => "", file: "ox-eng-data.js?v=1" }
+  ? { title: "영어 지문 OX", sub: "10월 모의고사 · 올림포스 Unit 15~17 · 난이도 중상~상", label: u => u.name, sub2: u => "", file: "ox-eng-data.js?v=2" }
   : { title: "통합사회2 개념 OX", sub: "기말 범위 Ⅲ·Ⅳ·Ⅴ단원 · 단원별 30문항 · 난이도 [하][중][상]", label: u => "통사2 – " + u.k + "단원", sub2: u => u.name.replace(/^[ⅢⅣⅤ]\. /, ""), file: "ox-data.js?v=1" };
 document.title = SET.title;
 document.write('<script src="' + SET.file + '"><\/script>');
@@ -114,6 +128,9 @@ async function pull(){
 const U = k => (st[k] = st[k] || { r: {} });
 
 let cur = null, order = [], pos = 0, picked = null, mode = "all";
+const imgOf = q => q && q.id ? "eng-img/" + q.id + ".jpg" : "";
+function zoom(src){ const z = el("div", "zoom"); const im = el("img"); im.src = src; im.alt = "영어 지문 크게 보기"; z.appendChild(im); z.onclick = () => z.remove(); document.body.appendChild(z); }
+let psgOpen = true;
 const unitOf = k => OX.find(u => u.k === k);
 const stat = u => { const r = U(u.k).r; let ok = 0, no = 0; u.qs.forEach(q => { if (r[q.n]) (r[q.n] === q.a ? ok++ : no++); }); return { ok, no, done: ok + no }; };
 
@@ -170,6 +187,20 @@ function render(){
   app.appendChild(dots);
   if (pos >= order.length) return results(app);
   const q = cur.qs.find(x => x.n === order[pos]);
+  /* 영어 지문: 넓으면 왼쪽에 고정, 좁으면 위에 접었다 펴기 */
+  let host = app;
+  if (imgOf(q)){
+    $("app").classList.add("wide");
+    const sp = el("div", "split"), side = el("div", "psg"), right = el("div");
+    const cap = el("div", "cap"); cap.appendChild(el("span", null, "📖 " + q.p));
+    const zb = el("button", null, "크게 보기"); zb.type = "button"; zb.onclick = () => zoom(imgOf(q)); cap.appendChild(zb);
+    const im = el("img"); im.src = imgOf(q); im.alt = q.p + " 영어 지문"; im.onclick = () => zoom(imgOf(q));
+    side.append(cap, im);
+    const dm = el("details", "psgm"); dm.open = psgOpen; dm.ontoggle = () => { psgOpen = dm.open; };
+    const sm = el("summary", null, "📖 영어 지문 보기 · " + q.p); const im2 = el("img"); im2.src = imgOf(q); im2.alt = q.p + " 영어 지문"; im2.onclick = () => zoom(imgOf(q));
+    const bx = el("div", "box"); bx.appendChild(im2); dm.append(sm, bx);
+    sp.append(side, right); app.append(dm, sp); host = right;
+  } else $("app").classList.remove("wide");
   const c = el("div", "card");
   const qn = el("div", "qno"); const lv = el("span", "lv " + q.lv, `[${q.lv}]`); qn.append(el("span", null, `${String(q.n).padStart(2, "0")}번 · ${pos + 1} / ${order.length}` + (q.p ? ` · ${q.p}` : "")), lv);
   c.append(qn, el("div", "q", q.q));
@@ -190,10 +221,11 @@ function render(){
     c.appendChild(nx);
     setTimeout(() => nx.focus(), 0);
   } else c.appendChild(el("p", "muted", "키보드: O 또는 1 = 맞다 · X 또는 2 = 틀리다 · Enter = 다음"));
-  app.appendChild(c);
+  host.appendChild(c);
 }
 function choose(q, v){ if (picked) return; picked = v; U(cur.k).r[q.n] = v; save(cur.k); render(); }
 function results(app){
+  $("app").classList.remove("wide");
   const s = stat(cur), r = U(cur.k).r;
   const c = el("div", "card");
   c.append(el("div", "muted", "이 단원 결과"), el("div", "score", `${s.ok} / ${cur.qs.length}`), el("div", "muted", `푼 문항 ${s.done} · 맞음 ${s.ok} · 틀림 ${s.no}`));
